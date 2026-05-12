@@ -167,11 +167,25 @@ socket.on('room-update', (data) => {
   sessionStorage.setItem('roomPlayers', JSON.stringify(data.players));
 });
 
+const countdownOverlay = document.getElementById('countdown-overlay');
+const countdownNumber = document.getElementById('countdown-number');
+
+socket.on('countdown', (data) => {
+  if (data.count === 3) {
+    showScreen(gameScreen);
+    const players = JSON.parse(sessionStorage.getItem('roomPlayers') || '[]');
+    gameRenderer.setPlayerNames(players[0]?.name || 'Player 1', players[1]?.name || 'Player 2');
+    startMic();
+  }
+  countdownOverlay.classList.remove('hidden');
+  countdownNumber.textContent = data.count;
+  countdownNumber.style.animation = 'none';
+  void countdownNumber.offsetWidth;
+  countdownNumber.style.animation = 'countdownPulse 1s ease-out';
+});
+
 socket.on('game-start', () => {
-  showScreen(gameScreen);
-  const players = JSON.parse(sessionStorage.getItem('roomPlayers') || '[]');
-  gameRenderer.setPlayerNames(players[0]?.name || 'Player 1', players[1]?.name || 'Player 2');
-  startMic();
+  countdownOverlay.classList.add('hidden');
 });
 
 socket.on('game-sync', (data) => {

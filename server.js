@@ -14,7 +14,8 @@ app.use('/images', express.static(path.join(__dirname, 'images')));
 const rooms = new Map();
 
 const GAME_TICK_RATE = 50;
-const POWER_BAR_SPEED = 0.02;
+const POWER_BAR_SPEED = 0.01;
+const COUNTDOWN_SECONDS = 3;
 
 function generateRoomId() {
   return crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 6);
@@ -124,8 +125,18 @@ io.on('connection', (socket) => {
     const allReady = room.players.length === 2 && room.players.every((p) => p.ready);
     if (allReady) {
       room.gameState = createGameState();
-      io.to(currentRoomId).emit('game-start');
-      startGameLoop(currentRoomId);
+      let count = COUNTDOWN_SECONDS;
+      io.to(currentRoomId).emit('countdown', { count });
+      const countdownTimer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          io.to(currentRoomId).emit('countdown', { count });
+        } else {
+          clearInterval(countdownTimer);
+          io.to(currentRoomId).emit('game-start');
+          startGameLoop(currentRoomId);
+        }
+      }, 1000);
     }
   });
 
