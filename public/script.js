@@ -197,6 +197,11 @@ socket.on('game-over', (data) => {
   showResult(data.winner);
 });
 
+socket.on('room-left', () => {
+  stopMic();
+  showScreen(lobbyScreen);
+});
+
 socket.on('player-left', () => {
   stopMic();
   showScreen(roomScreen);

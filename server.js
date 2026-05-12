@@ -172,7 +172,6 @@ io.on('connection', (socket) => {
     const room = rooms.get(currentRoomId);
     if (!room) return;
 
-    socket.leave(currentRoomId);
     room.players = room.players.filter((p) => p.id !== socket.id);
 
     if (room.gameLoop) {
@@ -180,6 +179,9 @@ io.on('connection', (socket) => {
       room.gameLoop = null;
     }
     room.gameState = null;
+
+    socket.emit('room-left');
+    socket.leave(currentRoomId);
 
     if (room.players.length === 0) {
       rooms.delete(currentRoomId);
