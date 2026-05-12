@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bark Battle!</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="lobby-screen" class="screen active">
+      <div class="lobby-content">
+        <h1 class="title">BARK BATTLE</h1>
+        <p class="subtitle">Who's the loudest dog?</p>
+        <div class="name-input">
+          <input type="text" id="player-name" placeholder="Enter your name" maxlength="15" />
+        </div>
+        <div class="lobby-buttons">
+          <button id="create-room-btn" class="btn btn-primary">Create Room</button>
+          <button id="join-room-btn" class="btn btn-secondary">Join Room</button>
+        </div>
+        <div id="join-input" class="join-input hidden">
+          <input type="text" id="room-id-input" placeholder="Enter room code" maxlength="6" />
+          <button id="confirm-join-btn" class="btn btn-small">Join</button>
+        </div>
+        <div id="lobby-error" class="error hidden"></div>
+      </div>
+    </div>
+
+    <div id="room-screen" class="screen hidden">
+      <div class="room-content">
+        <h2>Room: <span id="room-code"></span></h2>
+        <div class="share-hint">Share this code with a friend!</div>
+        <div id="players-list" class="players-list"></div>
+        <button id="ready-btn" class="btn btn-primary">Ready</button>
+        <button id="leave-room-btn" class="btn btn-secondary">Leave</button>
+      </div>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+      <div class="game-header">
+        <div id="game-player1" class="game-player-info">
+          <span id="p1-name" class="player-name"></span>
+          <div class="dog-container">
+            <img id="p1-dog" src="/images/dog_normal.png" alt="Dog" />
+            <div id="p1-bark-text" class="bark-text hidden"></div>
+          </div>
+        </div>
+        <div class="power-bar-container">
+          <div class="power-bar-track">
+            <div id="power-bar" class="power-bar-fill"></div>
+            <div class="power-bar-center"></div>
+          </div>
+          <div class="power-labels">
+            <span id="p1-volume-label" class="volume-label">0%</span>
+            <span id="p2-volume-label" class="volume-label">0%</span>
+          </div>
+        </div>
+        <div id="game-player2" class="game-player-info right">
+          <span id="p2-name" class="player-name"></span>
+          <div class="dog-container">
+            <img id="p2-dog" src="/images/dog_normal.png" alt="Dog" />
+            <div id="p2-bark-text" class="bark-text hidden"></div>
+          </div>
+        </div>
+      </div>
+      <div class="game-footer">
+        <button id="leave-game-btn" class="btn btn-small">Leave Game</button>
+      </div>
+    </div>
+
+    <div id="result-screen" class="screen hidden">
+      <div class="result-content">
+        <h1 id="result-title"></h1>
+        <p id="result-message"></p>
+        <button id="replay-btn" class="btn btn-primary">Play Again</button>
+        <button id="leave-result-btn" class="btn btn-secondary">Leave Room</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
