@@ -4,26 +4,19 @@ const audioManager = new AudioManager();
 const gameRenderer = new GameRenderer();
 
 const lobbyScreen = document.getElementById('lobby-screen');
-const roomScreen = document.getElementById('room-screen');
+const battleRoomScreen = document.getElementById('battle-room-screen');
 const gameScreen = document.getElementById('game-screen');
 const resultScreen = document.getElementById('result-screen');
+const partyRoomScreen = document.getElementById('party-room-screen');
 
-const roomCodeSpan = document.getElementById('room-code');
-const playersList = document.getElementById('players-list');
-const readyBtn = document.getElementById('ready-btn');
-const leaveRoomBtn = document.getElementById('leave-room-btn');
-const leaveGameBtn = document.getElementById('leave-game-btn');
-const replayBtn = document.getElementById('replay-btn');
-const leaveResultBtn = document.getElementById('leave-result-btn');
-const resultTitle = document.getElementById('result-title');
-const resultMessage = document.getElementById('result-message');
 const lobbyError = document.getElementById('lobby-error');
+const micIndicator = document.getElementById('mic-indicator');
 
 let playerId = null;
 let currentRoomId = null;
+let roomMode = null;
 let isReady = false;
 let micActive = false;
-let voiceInterval = null;
 
 function showScreen(screen) {
   document.querySelectorAll('.screen').forEach((s) => {
@@ -34,139 +27,129 @@ function showScreen(screen) {
 }
 
 function getPlayerName() {
-  const input = document.getElementById('player-name');
-  return input.value.trim() || 'Player';
+  return document.getElementById('player-name').value.trim() || 'Player';
 }
 
-document.getElementById('create-room-btn').addEventListener('click', () => {
-  socket.emit('create-room', getPlayerName());
+/* LOBBY */
+document.getElementById('create-battle-btn').addEventListener('click', () => {
+  socket.emit('create-room', { name: getPlayerName(), mode: 'battle' });
 });
-
+document.getElementById('create-party-btn').addEventListener('click', () => {
+  socket.emit('create-room', { name: getPlayerName(), mode: 'party' });
+});
 document.getElementById('join-room-btn').addEventListener('click', () => {
   document.getElementById('join-input').classList.toggle('hidden');
 });
-
 document.getElementById('confirm-join-btn').addEventListener('click', () => {
   const roomId = document.getElementById('room-id-input').value.trim().toUpperCase();
   if (!roomId) return;
   socket.emit('join-room', { roomId, name: getPlayerName() });
 });
-
 document.getElementById('room-id-input').addEventListener('keydown', (e) => {
   e.target.value = e.target.value.toUpperCase();
-  if (e.key === 'Enter') {
-    document.getElementById('confirm-join-btn').click();
-  }
+  if (e.key === 'Enter') document.getElementById('confirm-join-btn').click();
 });
-
 document.getElementById('player-name').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    document.getElementById('create-room-btn').click();
-  }
+  if (e.key === 'Enter') document.getElementById('create-battle-btn').click();
 });
 
-readyBtn.addEventListener('click', () => {
-  socket.emit('player-ready');
-});
+/* MIC */
+async function startMic() {
+  if (micActive) return;
+  try {
+    await audioManager.start();
+    micActive = true;
+    if (micIndicator) { micIndicator.textContent = 'ON'; micIndicator.className = 'mic-on'; }
+    audioManager.onVolume = (volume) => socket.emit('voice-data', volume);
+  } catch (e) { console.error('Mic failed:', e); }
+}
+function stopMic() {
+  micActive = false;
+  if (micIndicator) { micIndicator.textContent = 'OFF'; micIndicator.className = 'mic-off'; }
+  audioManager.stop();
+}
 
-leaveRoomBtn.addEventListener('click', () => {
-  socket.emit('leave-room');
-});
-
-leaveGameBtn.addEventListener('click', () => {
-  stopMic();
-  socket.emit('leave-room');
-});
-
-replayBtn.addEventListener('click', () => {
-  stopMic();
-  socket.emit('replay');
-  showScreen(roomScreen);
-});
-
-leaveResultBtn.addEventListener('click', () => {
-  stopMic();
-  socket.emit('leave-room');
-});
-
-function renderPlayers(players) {
-  playersList.innerHTML = '';
+/* BATTLE UI */
+function renderBattlePlayers(players) {
+  const list = document.getElementById('battle-players-list');
+  list.innerHTML = '';
   for (let i = 0; i < 2; i++) {
     const p = players[i];
     if (p) {
       const card = document.createElement('div');
       card.className = 'player-card';
       const status = p.ready ? 'Ready!' : 'Connected';
-      const statusClass = p.ready ? 'ready' : 'connected';
-      card.innerHTML = `
-        <div class="player-nick">${p.name}</div>
-        <div class="player-status ${statusClass}">${status}</div>
-      `;
-      playersList.appendChild(card);
+      card.innerHTML = `<div class="player-nick">${p.name}</div><div class="player-status ${p.ready ? 'ready' : 'connected'}">${status}</div>`;
+      list.appendChild(card);
     } else {
       const slot = document.createElement('div');
       slot.className = 'empty-slot';
       slot.textContent = 'Waiting for player...';
-      playersList.appendChild(slot);
+      list.appendChild(slot);
     }
   }
   isReady = players.find((p) => p.id === playerId)?.ready || false;
-  readyBtn.textContent = isReady ? 'Not Ready' : 'Ready';
-}
-
-async function startMic() {
-  if (micActive) return;
-  try {
-    await audioManager.start();
-    micActive = true;
-    audioManager.onVolume = (volume) => {
-      socket.emit('voice-data', volume);
-    };
-  } catch (e) {
-    console.error('Failed to start mic:', e);
-  }
-}
-
-function stopMic() {
-  micActive = false;
-  audioManager.stop();
-  if (voiceInterval) {
-    clearInterval(voiceInterval);
-    voiceInterval = null;
-  }
+  document.getElementById('ready-btn').textContent = isReady ? 'Not Ready' : 'Ready';
 }
 
 function showResult(winnerId) {
   showScreen(resultScreen);
   const players = JSON.parse(sessionStorage.getItem('roomPlayers') || '[]');
   const isWin = winnerId === playerId;
-  resultTitle.textContent = isWin ? 'YOU WIN!' : 'YOU LOSE!';
-  resultTitle.className = isWin ? 'win' : 'lose';
+  document.getElementById('result-title').textContent = isWin ? 'YOU WIN!' : 'YOU LOSE!';
+  document.getElementById('result-title').className = isWin ? 'win' : 'lose';
   const winnerName = players.find((p) => p.id === winnerId)?.name || 'Opponent';
-  resultMessage.textContent = isWin ? 'You are the loudest dog!' : `${winnerName} barked louder!`;
+  document.getElementById('result-message').textContent = isWin ? 'You are the loudest dog!' : `${winnerName} barked louder!`;
 }
+
+/* EVENT LISTENERS */
+document.getElementById('ready-btn').addEventListener('click', () => socket.emit('player-ready'));
+document.getElementById('battle-leave-btn').addEventListener('click', () => { stopMic(); socket.emit('leave-room'); });
+document.getElementById('leave-game-btn').addEventListener('click', () => { stopMic(); socket.emit('leave-room'); });
+document.getElementById('replay-btn').addEventListener('click', () => { stopMic(); socket.emit('replay'); showScreen(battleRoomScreen); });
+document.getElementById('leave-result-btn').addEventListener('click', () => { stopMic(); socket.emit('leave-room'); });
+document.getElementById('party-leave-btn').addEventListener('click', () => { stopMic(); socket.emit('leave-room'); });
 
 /* SOCKET EVENTS */
 
 socket.on('room-created', (data) => {
   playerId = data.playerId;
   currentRoomId = data.roomId;
-  roomCodeSpan.textContent = data.roomId;
-  showScreen(roomScreen);
+  roomMode = data.mode;
+  if (roomMode === 'battle') {
+    document.getElementById('battle-room-code').textContent = data.roomId;
+    showScreen(battleRoomScreen);
+  } else {
+    document.getElementById('party-room-code').textContent = data.roomId;
+    showScreen(partyRoomScreen);
+    startMic();
+  }
 });
 
 socket.on('room-joined', (data) => {
   playerId = data.playerId;
   currentRoomId = data.roomId;
-  roomCodeSpan.textContent = data.roomId;
-  showScreen(roomScreen);
+  roomMode = data.mode;
+  if (roomMode === 'battle') {
+    document.getElementById('battle-room-code').textContent = data.roomId;
+    showScreen(battleRoomScreen);
+  } else {
+    document.getElementById('party-room-code').textContent = data.roomId;
+    showScreen(partyRoomScreen);
+    startMic();
+  }
 });
 
 socket.on('room-update', (data) => {
-  renderPlayers(data.players);
-  sessionStorage.setItem('roomPlayers', JSON.stringify(data.players));
+  if (roomMode === 'battle') {
+    renderBattlePlayers(data.players);
+    sessionStorage.setItem('roomPlayers', JSON.stringify(data.players));
+  } else {
+    gameRenderer.partyRenderPlayers(data.players);
+  }
 });
 
+/* BATTLE GAME EVENTS */
 const countdownOverlay = document.getElementById('countdown-overlay');
 const countdownNumber = document.getElementById('countdown-number');
 
@@ -174,7 +157,7 @@ socket.on('countdown', (data) => {
   if (data.count === 3) {
     showScreen(gameScreen);
     const players = JSON.parse(sessionStorage.getItem('roomPlayers') || '[]');
-    gameRenderer.setPlayerNames(players[0]?.name || 'Player 1', players[1]?.name || 'Player 2');
+    gameRenderer.setPlayerNames(players[0]?.name || 'P1', players[1]?.name || 'P2');
     startMic();
   }
   countdownOverlay.classList.remove('hidden');
@@ -197,14 +180,17 @@ socket.on('game-over', (data) => {
   showResult(data.winner);
 });
 
-socket.on('room-left', () => {
-  stopMic();
-  showScreen(lobbyScreen);
+/* PARTY EVENTS */
+socket.on('player-volume', (data) => {
+  gameRenderer.partyUpdateVolume(data.playerId, data.volume);
 });
 
-socket.on('player-left', () => {
+/* COMMON */
+socket.on('room-left', () => {
   stopMic();
-  showScreen(roomScreen);
+  roomMode = null;
+  currentRoomId = null;
+  showScreen(lobbyScreen);
 });
 
 socket.on('error', (msg) => {

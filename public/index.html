@@ -8,6 +8,8 @@
 </head>
 <body>
   <div id="app">
+
+    <!-- LOBBY -->
     <div id="lobby-screen" class="screen active">
       <div class="lobby-content">
         <h1 class="title">BARK BATTLE</h1>
@@ -16,27 +18,32 @@
           <input type="text" id="player-name" placeholder="Enter your name" maxlength="15" />
         </div>
         <div class="lobby-buttons">
-          <button id="create-room-btn" class="btn btn-primary">Create Room</button>
-          <button id="join-room-btn" class="btn btn-secondary">Join Room</button>
+          <button id="create-battle-btn" class="btn btn-primary">Battle (1v1)</button>
+          <button id="create-party-btn" class="btn btn-secondary">Party (N)</button>
         </div>
-        <div id="join-input" class="join-input hidden">
-          <input type="text" id="room-id-input" placeholder="Enter room code" maxlength="6" />
-          <button id="confirm-join-btn" class="btn btn-small">Join</button>
+        <div class="lobby-join-row">
+          <button id="join-room-btn" class="btn btn-small">Join Room</button>
+          <div id="join-input" class="join-input hidden">
+            <input type="text" id="room-id-input" placeholder="Code" maxlength="6" />
+            <button id="confirm-join-btn" class="btn btn-small">Go</button>
+          </div>
         </div>
         <div id="lobby-error" class="error hidden"></div>
       </div>
     </div>
 
-    <div id="room-screen" class="screen hidden">
+    <!-- BATTLE ROOM -->
+    <div id="battle-room-screen" class="screen hidden">
       <div class="room-content">
-        <h2>Room: <span id="room-code"></span></h2>
+        <h2>Room: <span id="battle-room-code"></span></h2>
         <div class="share-hint">Share this code with a friend!</div>
-        <div id="players-list" class="players-list"></div>
+        <div id="battle-players-list" class="players-list"></div>
         <button id="ready-btn" class="btn btn-primary">Ready</button>
-        <button id="leave-room-btn" class="btn btn-secondary">Leave</button>
+        <button id="battle-leave-btn" class="btn btn-secondary">Leave</button>
       </div>
     </div>
 
+    <!-- BATTLE GAME -->
     <div id="game-screen" class="screen hidden">
       <div id="countdown-overlay" class="countdown-overlay hidden">
         <span id="countdown-number" class="countdown-number"></span>
@@ -45,7 +52,7 @@
         <div id="game-player1" class="game-player-info">
           <span id="p1-name" class="player-name"></span>
           <div class="dog-container">
-            <img id="p1-dog" src="/images/dog_normal.png" alt="Dog" />
+            <img id="p1-dog" src="/images/dog_normal.png" alt="" />
             <div id="p1-bark-text" class="bark-text hidden"></div>
           </div>
         </div>
@@ -62,16 +69,17 @@
         <div id="game-player2" class="game-player-info right">
           <span id="p2-name" class="player-name"></span>
           <div class="dog-container">
-            <img id="p2-dog" src="/images/dog_normal.png" alt="Dog" />
+            <img id="p2-dog" src="/images/dog_normal.png" alt="" />
             <div id="p2-bark-text" class="bark-text hidden"></div>
           </div>
         </div>
       </div>
       <div class="game-footer">
-        <button id="leave-game-btn" class="btn btn-small">Leave Game</button>
+        <button id="leave-game-btn" class="btn btn-small">Leave</button>
       </div>
     </div>
 
+    <!-- RESULT -->
     <div id="result-screen" class="screen hidden">
       <div class="result-content">
         <h1 id="result-title"></h1>
@@ -80,6 +88,19 @@
         <button id="leave-result-btn" class="btn btn-secondary">Leave Room</button>
       </div>
     </div>
+
+    <!-- PARTY ROOM -->
+    <div id="party-room-screen" class="screen hidden">
+      <div class="room-top">
+        <h2>Room: <span id="party-room-code"></span></h2>
+        <button id="party-leave-btn" class="btn btn-small">Leave</button>
+      </div>
+      <div id="dogs-container" class="dogs-container"></div>
+      <div class="room-bottom">
+        <span class="mic-status">Mic: <span id="mic-indicator" class="mic-off">OFF</span></span>
+      </div>
+    </div>
+
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

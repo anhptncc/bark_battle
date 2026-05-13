@@ -22,22 +22,15 @@ function generateRoomId() {
 }
 
 function createGameState() {
-  return {
-    barPosition: 0.5,
-    player1Volume: 0,
-    player2Volume: 0,
-    winner: null,
-  };
+  return { barPosition: 0.5, player1Volume: 0, player2Volume: 0, winner: null };
 }
 
 function startGameLoop(roomId) {
   const room = rooms.get(roomId);
   if (!room) return;
-
   room.gameLoop = setInterval(() => {
     const r = rooms.get(roomId);
     if (!r || !r.gameState) return;
-
     const gs = r.gameState;
     if (gs.winner) return;
 
@@ -46,11 +39,8 @@ function startGameLoop(roomId) {
     gs.barPosition = Math.max(0, Math.min(1, gs.barPosition));
 
     let winner = null;
-    if (gs.barPosition <= 0) {
-      winner = r.players[1]?.id || null;
-    } else if (gs.barPosition >= 1) {
-      winner = r.players[0]?.id || null;
-    }
+    if (gs.barPosition <= 0) winner = r.players[1]?.id || null;
+    else if (gs.barPosition >= 1) winner = r.players[0]?.id || null;
 
     if (winner) {
       gs.winner = winner;
@@ -64,7 +54,6 @@ function startGameLoop(roomId) {
         player2Volume: gs.player2Volume,
       });
     }
-
     gs.player1Volume = 0;
     gs.player2Volume = 0;
   }, GAME_TICK_RATE);
@@ -74,13 +63,13 @@ io.on('connection', (socket) => {
   let currentRoomId = null;
   let playerName = '';
 
-  socket.on('create-room', (name) => {
+  socket.on('create-room', ({ name, mode }) => {
     playerName = name || 'Player';
     const roomId = generateRoomId();
-
     const room = {
       id: roomId,
-      players: [{ id: socket.id, name: playerName, ready: false, connected: true }],
+      mode: mode || 'battle',
+      players: [{ id: socket.id, name: playerName, ready: false }],
       gameState: null,
       gameLoop: null,
     };
@@ -88,38 +77,35 @@ io.on('connection', (socket) => {
     currentRoomId = roomId;
 
     socket.join(roomId);
-    socket.emit('room-created', { roomId, playerId: socket.id });
+    socket.emit('room-created', { roomId, playerId: socket.id, mode: room.mode });
     io.to(roomId).emit('room-update', { players: room.players });
   });
 
   socket.on('join-room', ({ roomId, name }) => {
     playerName = name || 'Player';
     const room = rooms.get(roomId);
-    if (!room) {
-      socket.emit('error', 'Room not found');
-      return;
-    }
-    if (room.players.length >= 2) {
+    if (!room) { socket.emit('error', 'Room not found'); return; }
+
+    if (room.mode === 'battle' && room.players.length >= 2) {
       socket.emit('error', 'Room is full');
       return;
     }
 
     currentRoomId = roomId;
-    room.players.push({ id: socket.id, name: playerName, ready: false, connected: true });
+    room.players.push({ id: socket.id, name: playerName, ready: false });
     socket.join(roomId);
-    socket.emit('room-joined', { roomId, playerId: socket.id });
+    socket.emit('room-joined', { roomId, playerId: socket.id, mode: room.mode });
     io.to(roomId).emit('room-update', { players: room.players });
   });
 
+  /* BATTLE EVENTS */
   socket.on('player-ready', () => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
-    if (!room) return;
+    if (!room || room.mode !== 'battle') return;
 
     const player = room.players.find((p) => p.id === socket.id);
-    if (player) {
-      player.ready = !player.ready;
-    }
+    if (player) player.ready = !player.ready;
     io.to(currentRoomId).emit('room-update', { players: room.players });
 
     const allReady = room.players.length === 2 && room.players.every((p) => p.ready);
@@ -127,15 +113,10 @@ io.on('connection', (socket) => {
       room.gameState = createGameState();
       let count = COUNTDOWN_SECONDS;
       io.to(currentRoomId).emit('countdown', { count });
-      const countdownTimer = setInterval(() => {
+      const t = setInterval(() => {
         count--;
-        if (count > 0) {
-          io.to(currentRoomId).emit('countdown', { count });
-        } else {
-          clearInterval(countdownTimer);
-          io.to(currentRoomId).emit('game-start');
-          startGameLoop(currentRoomId);
-        }
+        if (count > 0) io.to(currentRoomId).emit('countdown', { count });
+        else { clearInterval(t); io.to(currentRoomId).emit('game-start'); startGameLoop(currentRoomId); }
       }, 1000);
     }
   });
@@ -143,27 +124,27 @@ io.on('connection', (socket) => {
   socket.on('voice-data', (volume) => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
-    if (!room || !room.gameState || room.gameState.winner) return;
+    if (!room) return;
 
-    const v = Math.max(0, Math.min(1, volume));
-    if (room.players[0]?.id === socket.id) {
-      room.gameState.player1Volume = Math.max(room.gameState.player1Volume, v);
-    } else if (room.players[1]?.id === socket.id) {
-      room.gameState.player2Volume = Math.max(room.gameState.player2Volume, v);
+    if (room.mode === 'battle') {
+      if (!room.gameState || room.gameState.winner) return;
+      const v = Math.max(0, Math.min(1, volume));
+      if (room.players[0]?.id === socket.id)
+        room.gameState.player1Volume = Math.max(room.gameState.player1Volume, v);
+      else if (room.players[1]?.id === socket.id)
+        room.gameState.player2Volume = Math.max(room.gameState.player2Volume, v);
+    } else {
+      io.to(currentRoomId).emit('player-volume', { playerId: socket.id, volume });
     }
   });
 
   socket.on('replay', () => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
-    if (!room) return;
-
+    if (!room || room.mode !== 'battle') return;
     room.players.forEach((p) => (p.ready = false));
     room.gameState = null;
-    if (room.gameLoop) {
-      clearInterval(room.gameLoop);
-      room.gameLoop = null;
-    }
+    if (room.gameLoop) { clearInterval(room.gameLoop); room.gameLoop = null; }
     io.to(currentRoomId).emit('room-update', { players: room.players });
   });
 
@@ -171,24 +152,13 @@ io.on('connection', (socket) => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
-
     room.players = room.players.filter((p) => p.id !== socket.id);
-
-    if (room.gameLoop) {
-      clearInterval(room.gameLoop);
-      room.gameLoop = null;
-    }
-    room.gameState = null;
-
-    socket.emit('room-left');
     socket.leave(currentRoomId);
-
-    if (room.players.length === 0) {
-      rooms.delete(currentRoomId);
-    } else {
-      io.to(currentRoomId).emit('room-update', { players: room.players });
-      io.to(currentRoomId).emit('player-left');
-    }
+    socket.emit('room-left');
+    if (room.gameLoop) { clearInterval(room.gameLoop); room.gameLoop = null; }
+    room.gameState = null;
+    if (room.players.length === 0) rooms.delete(currentRoomId);
+    else io.to(currentRoomId).emit('room-update', { players: room.players });
     currentRoomId = null;
   });
 
@@ -196,21 +166,12 @@ io.on('connection', (socket) => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
-
     room.players = room.players.filter((p) => p.id !== socket.id);
-
-    if (room.gameLoop) {
-      clearInterval(room.gameLoop);
-      room.gameLoop = null;
-    }
+    socket.leave(currentRoomId);
+    if (room.gameLoop) { clearInterval(room.gameLoop); room.gameLoop = null; }
     room.gameState = null;
-
-    if (room.players.length === 0) {
-      rooms.delete(currentRoomId);
-    } else {
-      io.to(currentRoomId).emit('room-update', { players: room.players });
-      io.to(currentRoomId).emit('player-left');
-    }
+    if (room.players.length === 0) rooms.delete(currentRoomId);
+    else io.to(currentRoomId).emit('room-update', { players: room.players });
     currentRoomId = null;
   });
 });
